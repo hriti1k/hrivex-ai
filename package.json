@@ -1,0 +1,14 @@
+{
+  "name": "hrivex-ai",
+  "version": "3.3.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "license": "UNLICENSED"
+}
