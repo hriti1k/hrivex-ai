@@ -166,6 +166,10 @@ async function handler(req,res){
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
  const route=req.url.split('?')[0];
+ if(req.method==='GET' && ['/privacy.html','/terms.html'].includes(route)){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  return res.end(fs.readFileSync(path.join(__dirname,'public',route.slice(1))));
+}
  if(req.method==='GET'&&route==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'public','index.html')));}
  if(req.method==='GET'&&route==='/api/config')return json(res,200,{configured:!!(E.GEMINI_API_KEY||backupReady())&&authReady(),backupConfigured:backupReady(),authConfigured:authReady(),googleLogin:googleReady(),supabaseUrl:authReady()?AUTH_URL():null,model:lastGoodModel||E.GEMINI_MODEL||'auto',dailyLimit:LIMIT});
  if(req.method==='GET'&&route==='/health')return json(res,200,{ok:true});
