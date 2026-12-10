@@ -87,7 +87,7 @@ async function generateGemini(payload,models=modelCandidates(),budget=35000){
   if(!response.ok){
    const status=response.status;failures.push(model+': '+status);console.warn('Gemini attempt:',model,status);
    if([404,429,500,502,503,504].includes(status)){if(response.body)await response.body.cancel().catch(()=>{});continue;}
-   if(status===401||status===403)throw fail(502,'Gemini API access denied. Check your existing API key and free-tier project permissions.');
+   if(status===401||status===403)throw Object.assign(fail(502,'Gemini API access denied. Check your existing API key and free-tier project permissions.'),{noFallback:true});
    if(status===400)throw fail(502,'Gemini rejected the request. Check the API key or try a smaller text-only message.');
    throw fail(502,'Gemini request failed (HTTP '+status+').');
   }
