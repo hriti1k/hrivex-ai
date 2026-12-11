@@ -8,7 +8,7 @@ HRIVEX AI is a responsive, full-stack AI assistant designed for intelligent conv
 **Developed by Hritik Kumar**
 
 [![Live Demo](https://img.shields.io/badge/Live-Demo-blue?style=for-the-badge)](https://hrivex-ai.vercel.app)
-![Version](https://img.shields.io/badge/Version-3.5-blueviolet?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-3.6-blueviolet?style=for-the-badge)
 ![Tests](https://img.shields.io/badge/Tests-15%2F15_Passed-success?style=for-the-badge)
 
 ## Live Demo
@@ -354,3 +354,6 @@ Existing free-tier limits apply.
 - 15 backend tests passed with mocked services; frontend syntax checked. Live authentication, browser interaction and production deployment not tested for this update.
 - Existing environment variables and account-scoped storage keys remain unchanged.
 - Replace project files in their original directories; keep your existing .env and Vercel environment variables.
+
+## v3.6 workspace upgrade (preview)
+Run the updated schema.sql in your existing Supabase SQL editor before testing cloud snapshots or quota display. No new API keys. Cloud sync is manual upload/download of a whole snapshot, not automatic merging. Memory is opt-in editable local preferences; temporary chats are excluded from local history and cloud snapshots, but providers still receive messages. Canvas runs HTML/CSS/JS in a sandbox; never run untrusted code. Chart tool supports manually entered nonnegative bar data. Math rendering is basic inline notation, not full LaTeX. Follow-up buttons use preset prompts; continuation uses another AI request. PWA installation depends on browser support and requires network for AI. Drafts are local text only. Undo restores the last individually deleted chat in the current session. Browser, real Supabase and live AI integration still require testing. Cloud snapshots can overwrite local or remote history after confirmation. No additional paid service is introduced.

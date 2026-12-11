@@ -19,3 +19,15 @@ end;
 $$;
 revoke all on function public.hrivex_take_quota(integer) from public, anon, authenticated;
 grant execute on function public.hrivex_take_quota(integer) to service_role;
+
+-- v3.6 account workspace
+create table if not exists public.hrivex_workspace (user_id uuid primary key references auth.users(id) on delete cascade, data jsonb not null);
+alter table public.hrivex_workspace enable row level security;
+revoke all on public.hrivex_workspace from anon, authenticated;
+grant select on public.hrivex_workspace to service_role;
+grant select on public.hrivex_daily_quota to service_role;
+create or replace function public.hrivex_save_workspace(p_user uuid,p_data jsonb) returns void language sql security definer set search_path = '' as $$
+ insert into public.hrivex_workspace(user_id,data) values(p_user,p_data) on conflict(user_id) do update set data=excluded.data;
+$$;
+revoke all on function public.hrivex_save_workspace(uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.hrivex_save_workspace(uuid,jsonb) to service_role;
