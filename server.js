@@ -190,7 +190,7 @@ async function workspace(req,res){
 }
 async function handler(req,res){
  res.setHeader('Permissions-Policy','microphone=(self)');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
- res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+ res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
  const route=req.url.split('?')[0];
  if(req.method==='GET' && ['/privacy.html','/terms.html','/manifest.webmanifest','/sw.js','/icon.svg','/preview.html'].includes(route)){
   res.writeHead(200,{'Content-Type':({'/manifest.webmanifest':'application/manifest+json','/sw.js':'text/javascript','/icon.svg':'image/svg+xml'}[route]||'text/html; charset=utf-8')});
