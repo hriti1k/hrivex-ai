@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 if (fs.existsSync(path.join(__dirname,'.env'))) process.loadEnvFile(path.join(__dirname,'.env'));
 const E = process.env;
-const LIMIT = Math.max(1, Math.min(1000, Number(E.DAILY_LIMIT) || 30));
+const LIMIT = Math.max(1, Math.min(1000, Number(E.DAILY_LIMIT) || 50));
 const MODES = {
  study:'Teach step by step. Offer practice questions, flashcards or quizzes as requested.',
  auto:'Answer accurately. State uncertainty and do not invent facts.',
@@ -158,7 +158,7 @@ async function generateOpenRouter(payload,budget=17000,stream){
  throw fail(attempts.length&&attempts.every(x=>x===429)?429:502,'OpenRouter free models unavailable ('+(attempts.join(', ')||'time limit')+'). No paid model was used.');
 }
 async function generate(payload,models=modelCandidates(),stream){
- // Keep a single shared quota debit per chat. Never bypass a content refusal.
+ // Keep a single account quota debit per chat. Never bypass a content refusal.
  if(!backupReady())return generateGemini(payload,models,35000,stream);
  if(!E.GEMINI_API_KEY)return generateOpenRouter(payload,17000,stream);
  try{return await generateGemini(payload,models,22000,stream);}catch(e){
@@ -183,13 +183,13 @@ function identityReply(message){
 async function workspace(req,res){
  const user=await supabase('/auth/v1/user',{access:token(req)});if(!user.id)throw fail(401,'Sign in first.');
  const b=await read(req), id=encodeURIComponent(user.id), route='/rest/v1/hrivex_workspace';
- if(b.action==='quota'){const rows=await supabase('/rest/v1/hrivex_daily_quota?day=eq.'+new Date().toISOString().slice(0,10)+'&select=used',{service:true});return json(res,200,{remaining:Math.max(0,LIMIT-(rows[0]?.used||0)),limit:LIMIT});}
+ if(b.action==='quota'){const rows=await supabase('/rest/v1/hrivex_account_quota?user_id=eq.'+id+'&day=eq.'+new Date().toISOString().slice(0,10)+'&select=used',{service:true});return json(res,200,{remaining:Math.max(0,LIMIT-(rows[0]?.used||0)),limit:LIMIT});}
  if(b.action==='load'){const rows=await supabase(route+'?user_id=eq.'+id+'&select=data',{service:true});return json(res,200,{data:rows[0]?.data||null});}
  if(b.action==='save'){if(!Array.isArray(b.data)||b.data.length>30||Buffer.byteLength(JSON.stringify(b.data))>1000000||b.data.some(c=>!c||typeof c.id!=='string'||typeof c.title!=='string'||!Array.isArray(c.messages)||c.messages.some(m=>!m||!['user','assistant'].includes(m.role)||typeof m.content!=='string')||c.temporary))throw fail(400,'Invalid workspace.');await supabase('/rest/v1/rpc/hrivex_save_workspace',{method:'POST',service:true,body:{p_user:user.id,p_data:b.data}});return json(res,200,{ok:true});}
  throw fail(400,'Unknown workspace action.');
 }
 async function handler(req,res){
- res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
+ res.setHeader('Permissions-Policy','microphone=(self)');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
  const route=req.url.split('?')[0];
  if(req.method==='GET' && ['/privacy.html','/terms.html','/manifest.webmanifest','/sw.js','/icon.svg','/preview.html'].includes(route)){
@@ -212,8 +212,8 @@ async function handler(req,res){
   const models=modelCandidates();
   const identity=identityReply(body.message);
   if(identity){if(body.stream===true){res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store'});return res.end(JSON.stringify({delta:identity})+'\n'+JSON.stringify({done:true,model:'Hrivex AI Auto'})+'\n');}return json(res,200,{reply:identity,model:'Hrivex AI Auto'});}
-  const allowed=await supabase('/rest/v1/rpc/hrivex_take_quota',{method:'POST',service:true,body:{p_limit:LIMIT}});
-  if(allowed!==true)throw fail(429,'Site daily request limit reached. Try again tomorrow (UTC).');
+  const allowed=await supabase('/rest/v1/rpc/hrivex_take_account_quota',{method:'POST',service:true,body:{p_user:user.id,p_limit:LIMIT}});
+  if(allowed!==true)throw fail(429,'Your daily account request limit reached. Try again tomorrow (UTC).');
   if(body.stream===true){
     const controller=new AbortController();res.once('close',()=>controller.abort());
     res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no'});

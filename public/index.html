@@ -104,7 +104,7 @@ $('closeSide').onclick=$('shade').onclick=closeSide;document.addEventListener('k
 document.addEventListener('keydown',e=>{if(!$('app').hidden&&!document.querySelector('dialog[open]')&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!$('side').classList.contains('open'))$('menu').click();$('search').focus();$('search').select()}});for(const id of ['chatOptions','accountOptions'])$(id).addEventListener('toggle',()=>{if($(id).open)$(id==='chatOptions'?'accountOptions':'chatOptions').open=false});$('search').oninput=()=>list();$('pin').onclick=()=>{if(busy)return;const c=chats.find(x=>x.id===chatId);if(c){c.pinned=!c.pinned;save();list()}};
 function resizeQ(){const q=$('q');q.style.height='auto';q.style.height=Math.min(160,q.scrollHeight+2)+'px'}$('q').addEventListener('input',resizeQ);
 $('msgs').addEventListener('scroll',()=>{$('jump').hidden=$('msgs').scrollHeight-$('msgs').scrollTop-$('msgs').clientHeight<100});$('jump').onclick=()=>{$('msgs').scrollTop=$('msgs').scrollHeight};
-const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+const Speech=(/Android/i.test(navigator.userAgent)?window.webkitSpeechRecognition||window.SpeechRecognition:window.SpeechRecognition||window.webkitSpeechRecognition);
 let voiceSession=null, vcEnabled=false, vcEpoch=0, vcUtterance=null;
 const synth=window.speechSynthesis;
 function vcState(text,active=false){$('vcState').textContent=text;$('voiceOrb').classList.toggle('active',active);}
@@ -119,7 +119,8 @@ $('voiceStop').onclick=vcStop;
 const voiceStatus=$('voiceStatus'),voiceLang=$('voiceLang'),mic=$('mic');
 try{voiceLang.value=localStorage.getItem('hrivex.voiceLang')||'en-IN'}catch{}
 voiceLang.onchange=()=>{try{localStorage.setItem('hrivex.voiceLang',voiceLang.value)}catch{}};
-function voiceMessage(text){voiceStatus.textContent=text;voiceStatus.hidden=!text;}
+function voiceMessage(text){voiceStatus.textContent=text;voiceStatus.hidden=!text;if(/blocked|unavailable|could not start/i.test(text)){const b=document.createElement('button');b.type='button';b.textContent='Use keyboard mic';b.onclick=()=>{$('q').focus();};voiceStatus.append(' ',b);}}
+function voiceHelp(){return /Android/i.test(navigator.userAgent)?'Open this site directly in Chrome. In Android Settings > Apps > Chrome > Permissions, allow microphone. In Chrome site settings, allow microphone and reload.':'Allow microphone and speech recognition in browser and device settings, then reload.';}
 function finishVoice(r){if(voiceSession!==r)return;voiceSession=null;mic.classList.remove('listening');mic.textContent='🎙';mic.setAttribute('aria-pressed','false');mic.title='Voice typing';voiceLang.disabled=false;if(vcEnabled)vcState('Ready');}
 function cancelVoice(){const r=voiceSession;if(r){finishVoice(r);try{r.abort()}catch{}}voiceMessage('');}
 mic.onclick=()=>{
@@ -130,9 +131,10 @@ mic.onclick=()=>{
  mic.classList.add('listening');mic.textContent='■';mic.setAttribute('aria-pressed','true');mic.title='Stop voice typing';voiceLang.disabled=true;voiceMessage('Starting microphone…');
  r.onstart=()=>{if(voiceSession===r){voiceMessage('Listening… speak now. Tap stop when finished.');if(vcEnabled)vcState('Listening…',true);}};
  r.onresult=e=>{if(voiceSession!==r)return;let words='';for(let i=0;i<e.results.length;i++)words+=e.results[i][0].transcript+' ';heard=true;finalHeard=Array.from(e.results).some(x=>x.isFinal);$('q').value=(base+(base&&!/\s$/.test(base)?' ':'')+words.trim()).slice(0,8000);$('q').dispatchEvent(new Event('input',{bubbles:true}));};
- r.onerror=e=>{if(voiceSession!==r)return;failed=true;const errors={'not-allowed':'Microphone or speech service blocked. Check browser and Android permissions.','service-not-allowed':'Browser speech service blocked. Try Chrome or your keyboard microphone.','network':'Speech service network error. Check internet or use your keyboard microphone.','audio-capture':'Microphone unavailable. Close other recording apps and try again.','no-speech':'No speech detected. Tap the microphone and speak again.','language-not-supported':'Selected language is unavailable. Try another language.','aborted':'Voice typing stopped.'};voiceMessage((errors[e.error]||'Voice typing error: '+e.error)+' Use Gboard microphone if needed.');finishVoice(r);};
+ r.onerror=e=>{if(voiceSession!==r)return;failed=true;const errors={'not-allowed':'Microphone or speech service blocked. '+voiceHelp(),'service-not-allowed':'Browser speech service blocked. '+voiceHelp(),'network':'Speech service network error. Check internet or use your keyboard microphone.','audio-capture':'Microphone unavailable. Close other recording apps and try again.','no-speech':'No speech detected. Tap the microphone and speak again.','language-not-supported':'Selected language is unavailable. Try another language.','aborted':'Voice typing stopped.'};voiceMessage((errors[e.error]||'Voice typing error: '+e.error)+' Use Gboard microphone if needed.');finishVoice(r);};
  r.onend=()=>{if(voiceSession!==r)return;finishVoice(r);if(!failed){voiceMessage(heard?'Voice typing finished. Review and send.':'No speech received. Try again or use your keyboard microphone.');if(finalHeard&&vcEnabled&&$('voiceAuto').checked&&!busy&&$('q').value.trim()&&!files.length)send();}};
  r.start();
+ setTimeout(()=>{if(voiceSession===r&&!heard&&voiceStatus.textContent==='Starting microphone…'){finishVoice(r);try{r.abort()}catch{}voiceMessage('Microphone did not start. '+voiceHelp());}},15000);
  }catch(e){if(r)finishVoice(r);voiceMessage('Could not start voice typing: '+(e.name||'Unknown error')+'. Use your keyboard microphone if needed.');}
 };
 for(const id of ['send','new','logout','clearInput','temp36','delete','clr'])$(id).addEventListener('click',cancelVoice,true);
@@ -232,7 +234,7 @@ function draft36(){if(storageKey&&!temporary36)localStorage.setItem(key36('draft
 function restoreDraft36(){$('q').value=temporary36?'':localStorage.getItem(key36('draft.'+(chatId||'new')))||'';resizeQ()}
 $('q').addEventListener('input',draft36);$('clearInput').addEventListener('click',draft36);$('new').addEventListener('click',()=>{if(!busy)restoreDraft36()});
 async function workspace36(action,data){const r=await authorized('/api/workspace',{action,data});const j=await r.json();if(!r.ok)throw Error(j.error||'Workspace unavailable');return j}
-async function quota36(){const id=session?.user?.id;try{const j=await workspace36('quota');if(session?.user?.id===id)$('quota36').textContent=j.remaining+'/'+j.limit+' shared requests'}catch{$('quota36').textContent='Quota unavailable'}}
+async function quota36(){const id=session?.user?.id;try{const j=await workspace36('quota');if(session?.user?.id===id)$('quota36').textContent=j.remaining+'/'+j.limit+' requests left today'}catch{$('quota36').textContent='Quota unavailable'}}
 $('temp36').onclick=()=>{if(busy)return;$('new').click();temporary36=true;$('q').value='';$('msgs').textContent='Temporary chat — not saved locally or synced. Provider retention may apply.';closeSide()};
 $('undo36').onclick=()=>{if(busy||!deleted36)return;if(!deleted36.temporary){chats.unshift(deleted36);chatId=deleted36.id;temporary36=false;save();render()}deleted36=null};
 function extra36(bar,role,text,index){const c=chats.find(x=>x.id===chatId),m=c?.messages[index];if(!m)return;bar.append(action(m.bookmark?'★ Saved':'☆ Bookmark',()=>{m.bookmark=!m.bookmark;save();render()}));if(role==='assistant'&&index===c.messages.length-1){for(const [label,q] of [['Continue','Continue your previous answer from where you stopped.'],['Explain more','Explain the previous answer in more detail.'],['Examples','Give practical examples for the previous answer.']])bar.append(action(label,()=>{if(busy)return;$('q').value=q;resizeQ();draft36();$('q').focus()}));}const html=text.match(/```html\s*\n([\s\S]*?)```/i);if(html)bar.append(action('Live preview',()=>canvas36(html[1])));}

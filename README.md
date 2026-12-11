@@ -169,7 +169,7 @@ SUPABASE_URL=your_supabase_url
 SUPABASE_ANON_KEY=your_anon_key
 SUPABASE_SERVICE_KEY=your_service_key
 GOOGLE_LOGIN=false
-DAILY_LIMIT=30
+DAILY_LIMIT=50
 PORT=3000
 ```
 
@@ -276,9 +276,9 @@ Provider availability and free-tier policies may change.
 
 ## Usage Limits
 
-- Default shared daily quota: 30 AI requests.
+- Default per-account daily quota: 50 AI requests.
 - Quota resets according to UTC.
-- Each submitted AI request counts once toward the site quota, including failed requests.
+- Each submitted AI request counts once toward the account quota, including failed requests.
 - Maximum five attachments per message.
 - Maximum combined attachment size: 3 MiB after compression.
 - Supported attachments include images, PDFs, text and code files.
@@ -357,3 +357,6 @@ Existing free-tier limits apply.
 
 ## v3.6 workspace upgrade (preview)
 Run the updated schema.sql in your existing Supabase SQL editor before testing cloud snapshots or quota display. No new API keys. Cloud sync is manual upload/download of a whole snapshot, not automatic merging. Memory is opt-in editable local preferences; temporary chats are excluded from local history and cloud snapshots, but providers still receive messages. Canvas runs HTML/CSS/JS in a sandbox; never run untrusted code. Chart tool supports manually entered nonnegative bar data. Math rendering is basic inline notation, not full LaTeX. Follow-up buttons use preset prompts; continuation uses another AI request. PWA installation depends on browser support and requires network for AI. Drafts are local text only. Undo restores the last individually deleted chat in the current session. Browser, real Supabase and live AI integration still require testing. Cloud snapshots can overwrite local or remote history after confirmation. No additional paid service is introduced.
+
+## Account quota update
+Run schema.sql in Supabase before deploying. Set DAILY_LIMIT=50 in local .env and Vercel environment variables, then redeploy. Existing shared usage is not migrated. UTC reset is 05:30 IST. Voice typing requires browser speech service and OS permission; keyboard dictation is the fallback.
