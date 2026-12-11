@@ -73,16 +73,17 @@ function modelCandidates(){
  return [...new Set([...(preferred==='auto'?[]:[preferred]),...FALLBACK_MODELS])];
 }
 let lastGoodModel=null;
-async function generateGemini(payload,models=modelCandidates(),budget=35000){
+async function generateGemini(payload,models=modelCandidates(),budget=35000,stream){
  // Reuse a successful fallback in this process, but respect the configured candidate set.
  if(lastGoodModel&&models.includes(lastGoodModel))models=[lastGoodModel,...models.filter(m=>m!==lastGoodModel)];
  const deadline=Date.now()+budget;
  const failures=[];
  for(const model of models){
+  stream?.signal.throwIfAborted();
   const remaining=deadline-Date.now();if(remaining<1000)break;
   let response;
   try{
-   response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':E.GEMINI_API_KEY},body:JSON.stringify(payload),signal:AbortSignal.timeout(Math.min(budget<35000?8500:18000,remaining))});
+   response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+(stream?':streamGenerateContent?alt=sse':':generateContent'),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':E.GEMINI_API_KEY},body:JSON.stringify(payload),signal:stream?AbortSignal.any([stream.signal,AbortSignal.timeout(remaining)]):AbortSignal.timeout(Math.min(budget<35000?8500:18000,remaining))});
   }catch{failures.push(model+': connection/timeout');console.warn('Gemini attempt:',model,'connection/timeout');continue;}
   if(!response.ok){
    const status=response.status;failures.push(model+': '+status);console.warn('Gemini attempt:',model,status);
@@ -91,7 +92,8 @@ async function generateGemini(payload,models=modelCandidates(),budget=35000){
    if(status===400)throw fail(502,'Gemini rejected the request. Check the API key or try a smaller text-only message.');
    throw fail(502,'Gemini request failed (HTTP '+status+').');
   }
-  const data=await response.json();
+  if(stream){const reply=await consumeSSE(response,stream,j=>(j.candidates?.[0]?.content?.parts||[]).filter(p=>typeof p.text==='string'&&!p.thought).map(p=>p.text).join(''));if(!reply.trim())throw Object.assign(fail(502,'No answer returned.'),{noFallback:true});lastGoodModel=model;return {reply,model,provider:'Gemini'};}
+   const data=await response.json();
   const reply=(data.candidates?.[0]?.content?.parts||[]).filter(p=>typeof p.text==='string'&&!p.thought).map(p=>p.text).join('\n').trim();
   if(!reply)throw Object.assign(fail(502,'No answer returned. Try a different question or smaller file.'),{noFallback:true});
   lastGoodModel=model;return {reply,model,provider:'Gemini'};
@@ -126,7 +128,7 @@ function freeModels(catalog,image){
  }).sort((a,b)=>(Number(b.context_length)||0)-(Number(a.context_length)||0));
 }
 let lastRouterModel=null;
-async function generateOpenRouter(payload,budget=17000){
+async function generateOpenRouter(payload,budget=17000,stream){
  const {messages,image}=openRouterMessages(payload);
  const deadline=Date.now()+budget;
  const headers={Authorization:'Bearer '+E.OPENROUTER_API_KEY,'Content-Type':'application/json'};
@@ -140,27 +142,35 @@ async function generateOpenRouter(payload,budget=17000){
  if(!models.length)throw fail(502,'No verified zero-priced OpenRouter '+(image?'image-capable ':'')+'model is currently listed. No paid model was used.');
  const attempts=[];
  for(const model of models.slice(0,3)){
+  stream?.signal.throwIfAborted();
   const remaining=deadline-Date.now();if(remaining<1000)break;
   try{
-   const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,max_tokens:2048,provider:{allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0,image:0}}}),signal:AbortSignal.timeout(Math.min(8000,remaining))});
+   const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages,...(stream?{stream:true}:{}),max_tokens:2048,provider:{allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0,image:0}}}),signal:stream?AbortSignal.any([stream.signal,AbortSignal.timeout(remaining)]):AbortSignal.timeout(Math.min(8000,remaining))});
    if(!r.ok){attempts.push(r.status);if(r.body)await r.body.cancel().catch(()=>{});if([401,402,403].includes(r.status))break;continue;}
-   const j=await r.json();const choice=j.choices?.[0];const reply=typeof choice?.message?.content==='string'?choice.message.content.trim():'';
+   if(stream){const reply=await consumeSSE(r,stream,j=>j.choices?.[0]?.delta?.content||'');if(!reply.trim())throw Object.assign(fail(502,'No answer returned.'),{noFallback:true});lastRouterModel=model;return {reply,model,provider:'OpenRouter'};}
+    const j=await r.json();const choice=j.choices?.[0];const reply=typeof choice?.message?.content==='string'?choice.message.content.trim():'';
    if(reply){lastRouterModel=model;return {reply,model,provider:'OpenRouter'};}
    if(choice?.finish_reason==='content_filter')throw Object.assign(fail(502,'No answer returned by OpenRouter.'),{noFallback:true});
    attempts.push('empty response');
-  }catch(e){if(e.noFallback)throw e;attempts.push('connection/timeout');}
+  }catch(e){if(e.noFallback||stream?.signal.aborted||stream?.started)throw e;attempts.push('connection/timeout');}
  }
  throw fail(attempts.length&&attempts.every(x=>x===429)?429:502,'OpenRouter free models unavailable ('+(attempts.join(', ')||'time limit')+'). No paid model was used.');
 }
-async function generate(payload,models=modelCandidates()){
+async function generate(payload,models=modelCandidates(),stream){
  // Keep a single shared quota debit per chat. Never bypass a content refusal.
- if(!backupReady())return generateGemini(payload,models);
- if(!E.GEMINI_API_KEY)return generateOpenRouter(payload);
- try{return await generateGemini(payload,models,22000);}catch(e){
-  if(e.noFallback)throw e;
+ if(!backupReady())return generateGemini(payload,models,35000,stream);
+ if(!E.GEMINI_API_KEY)return generateOpenRouter(payload,17000,stream);
+ try{return await generateGemini(payload,models,22000,stream);}catch(e){
+  if(e.noFallback||stream?.signal.aborted||stream?.started)throw e;
   console.warn('Gemini unavailable; trying OpenRouter free backup.');
-  return generateOpenRouter(payload);
+  return generateOpenRouter(payload,17000,stream);
  }
+}
+async function consumeSSE(response,stream,extract){
+ let pending='',reply='';const decoder=new TextDecoder();
+ function line(l){if(!l.startsWith('data:'))return;const raw=l.slice(5).trim();if(!raw||raw==='[DONE]')return;const j=JSON.parse(raw);if(j.error)throw fail(502,'Provider stream failed.');const t=extract(j);if(typeof t==='string'&&t){reply+=t;stream.started=true;stream.emit({delta:t});}}
+ for await(const chunk of response.body){stream.signal.throwIfAborted();pending+=decoder.decode(chunk,{stream:true});const lines=pending.split('\n');pending=lines.pop();for(const l of lines)line(l);}
+ pending+=decoder.decode();if(pending.trim())line(pending);return reply;
 }
 async function handler(req,res){
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
@@ -181,11 +191,17 @@ async function handler(req,res){
   if(route==='/api/auth')return await auth(req,res);
   if(!E.GEMINI_API_KEY&&!backupReady())throw fail(503,'AI API key missing. Set GEMINI_API_KEY or OPENROUTER_API_KEY on the server.');
   const user=await supabase('/auth/v1/user',{access:token(req)});if(!user.id)throw fail(401,'Sign in first.');
-  const payload=build(await read(req));
+  const body=await read(req);const payload=build(body);
   const models=modelCandidates();
   const allowed=await supabase('/rest/v1/rpc/hrivex_take_quota',{method:'POST',service:true,body:{p_limit:LIMIT}});
   if(allowed!==true)throw fail(429,'Site daily request limit reached. Try again tomorrow (UTC).');
-  return json(res,200,await generate(payload,models));
+  if(body.stream===true){
+    const controller=new AbortController();res.once('close',()=>controller.abort());
+    res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no'});
+    const stream={signal:controller.signal,started:false,emit:v=>{if(!res.destroyed)res.write(JSON.stringify(v)+'\n')}};
+    try{const result=await generate(payload,models,stream);stream.emit({done:true,model:result.model,provider:result.provider});}catch(e){stream.emit({error:e.status?e.message:'Stream interrupted. Try again.'});}finally{if(!res.destroyed)res.end();}return;
+   }
+   return json(res,200,await generate(payload,models));
  }catch(e){if(!res.headersSent)json(res,e.status||502,{error:e.status?e.message:'AI connection failed or timed out. Try again.'});}
 }
 if(require.main===module){const server=http.createServer(handler);server.requestTimeout=30000;server.listen(Number(E.PORT)||3000,'0.0.0.0',()=>console.log('HRIVEX running on port '+(E.PORT||3000)));}
