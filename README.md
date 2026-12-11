@@ -8,8 +8,8 @@ HRIVEX AI is a responsive, full-stack AI assistant designed for intelligent conv
 **Developed by Hritik Kumar**
 
 [![Live Demo](https://img.shields.io/badge/Live-Demo-blue?style=for-the-badge)](https://hrivex-ai.vercel.app)
-![Version](https://img.shields.io/badge/Version-3.4-blueviolet?style=for-the-badge)
-![Tests](https://img.shields.io/badge/Tests-14%2F14_Passed-success?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-3.5-blueviolet?style=for-the-badge)
+![Tests](https://img.shields.io/badge/Tests-15%2F15_Passed-success?style=for-the-badge)
 
 ## Live Demo
 
@@ -302,10 +302,7 @@ Image generation and autonomous agents are not currently implemented.
 
 ## Future Enhancements
 
-- Streaming AI responses
-- Stop generation
 - LaTeX rendering
-- PDF chat export
 - Cloud-synchronized chat history
 - Live web research
 - Verified source citations
@@ -347,3 +344,13 @@ Designed and developed by Hritik Kumar.
 
 No additional paid API is required.
 Existing free-tier limits apply.
+
+
+## v3.5 update
+
+- Fixed permanent Hrivex AI Auto header and public response metadata.
+- Added local identity and confidentiality responses for common direct questions, without consuming AI quota. Pattern matching and system instructions are not a complete prompt-injection defense.
+- Added desktop sidebar toggle, welcome suggestions, TXT export and clearer copy labels.
+- 15 backend tests passed with mocked services; frontend syntax checked. Live authentication, browser interaction and production deployment not tested for this update.
+- Existing environment variables and account-scoped storage keys remain unchanged.
+- Replace project files in their original directories; keep your existing .env and Vercel environment variables.
