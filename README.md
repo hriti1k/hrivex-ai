@@ -8,8 +8,8 @@ HRIVEX AI is a responsive, full-stack AI assistant designed for intelligent conv
 **Developed by Hritik Kumar**
 
 [![Live Demo](https://img.shields.io/badge/Live-Demo-blue?style=for-the-badge)](https://hrivex-ai.vercel.app)
-![Version](https://img.shields.io/badge/Version-3.3-blueviolet?style=for-the-badge)
-![Tests](https://img.shields.io/badge/Tests-13%2F13_Passed-success?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-3.4-blueviolet?style=for-the-badge)
+![Tests](https://img.shields.io/badge/Tests-14%2F14_Passed-success?style=for-the-badge)
 
 ## Live Demo
 
@@ -326,3 +326,24 @@ Interested in Software Engineering, Full-Stack Development and Artificial Intell
 ---
 
 Designed and developed by Hritik Kumar.
+## What's New in v3.4
+
+- Real-time AI Response Streaming
+- Stop Generation Control
+- Markdown Table Rendering
+- PDF Export via Browser Print
+- Word-compatible Export (.doc)
+- Code File Download
+- Expanded Code View
+- Clear Input Control
+- Keyboard Shortcuts
+
+### Testing and Deployment
+
+- 14/14 Automated Backend Tests Passed (Mocked APIs)
+- Local Feature Testing Completed
+- Production Deployment Successful
+- Live Streaming Verified
+
+No additional paid API is required.
+Existing free-tier limits apply.
